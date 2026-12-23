@@ -1,0 +1,1 @@
+{"name":"studia-reminders","private":true,"type":"module","scripts":{"check":"node dispatcher.mjs","send":"node dispatcher.mjs --send","start":"node worker.mjs","test":"node --test policy.test.mjs dispatcher.test.mjs"}}
