@@ -1,0 +1,45 @@
+// Prototype for private Studia data. The path UID is authoritative.
+// users/{uid}/items/{id}: heterogeneous user-authored records with
+// optional string uid/id matching the path and optional string title.
+// users/{uid}/devices/{id}: required FCM token string and optional uid.
+// Other fields are private client data, never authorization or trusted
+// server instructions. Token ownership must be verified by the sender.
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+    function isOwner(uid) {
+      return isAuthenticated() && request.auth.uid == uid;
+    }
+    function uidUnchanged(uid) {
+      return request.resource.data.get('uid', uid) == uid;
+    }
+    function uidNotModified(uid) {
+      return resource.data.get('uid', uid) == uid && uidUnchanged(uid);
+    }
+    function isValidItem(uid, id) {
+      let d = request.resource.data;
+      return uidUnchanged(uid) && d.size() > 0
+        && d.get('id', id) == id && d.get('title', '') is string;
+    }
+    function isValidDevice(uid) {
+      let t = request.resource.data.token;
+      return uidUnchanged(uid) && t is string && t.size() > 0 && t.size() <= 4096;
+    }
+    match /users/{uid}/items/{id} {
+      allow read, delete: if isOwner(uid);
+      allow create: if isOwner(uid) && isValidItem(uid, id);
+      allow update: if isOwner(uid) && uidNotModified(uid) && isValidItem(uid, id);
+    }
+    match /users/{uid}/devices/{id} {
+      allow read, delete: if isOwner(uid);
+      allow create: if isOwner(uid) && isValidDevice(uid);
+      allow update: if isOwner(uid) && uidNotModified(uid) && isValidDevice(uid);
+    }
+    match /{other=**} {
+      allow read, write: if false;
+    }
+  }
+}
